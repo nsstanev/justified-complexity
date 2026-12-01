@@ -1,0 +1,106 @@
+# One image, four shapes. Every shape gets two CPUs in total, so the comparison is about
+# where the process line is drawn and not about how much hardware each shape was given.
+x-app: &app
+  build: .
+  image: service-split-sample
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: gym
+    ports:
+      - "55440:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d gym"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # Shape 1: the monolith. Bookings and Billing in one process, on one database.
+  monolith:
+    <<: *app
+    cpus: 2.0
+    environment:
+      Role: monolith
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym;Username=demo;Password=demo"
+      Urls: "http://+:8080"
+    ports:
+      - "5088:8080"
+
+  # Shape 2: the same monolith twice, on one database. The demo sends statements to the second copy.
+  copy-a:
+    <<: *app
+    cpus: 1.0
+    environment:
+      Role: monolith
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym_copies;Username=demo;Password=demo"
+      Urls: "http://+:8080"
+    ports:
+      - "5089:8080"
+
+  copy-b:
+    <<: *app
+    cpus: 1.0
+    environment:
+      Role: monolith
+      ResetDatabase: "false"
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym_copies;Username=demo;Password=demo"
+      Urls: "http://+:8080"
+    ports:
+      - "5090:8080"
+
+  # Shape 3: the split. Two services, two databases, HTTP between them.
+  bookings:
+    <<: *app
+    cpus: 1.0
+    environment:
+      Role: bookings
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym_bookings;Username=demo;Password=demo"
+      Billing__BaseUrl: "http://billing:8080"
+      Urls: "http://+:8080"
+    ports:
+      - "5091:8080"
+
+  # Shape 4: the split again, but Bookings writes the charge to an outbox and does not wait for Billing.
+  bookings-outbox:
+    <<: *app
+    cpus: 1.0
+    environment:
+      Role: bookings
+      Charging: outbox
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym_bookings_outbox;Username=demo;Password=demo"
+      Billing__BaseUrl: "http://billing:8080"
+      Urls: "http://+:8080"
+    ports:
+      - "5093:8080"
+
+  # Billing serves both split shapes. The demo uses them one after the other.
+  billing:
+    <<: *app
+    cpus: 1.0
+    environment:
+      Role: billing
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=gym_billing;Username=demo;Password=demo"
+      Urls: "http://+:8080"
+    ports:
+      - "5092:8080"
+
+  # The demo client, same image. Only starts on request: docker compose run --rm demo
+  demo:
+    build: .
+    image: service-split-sample
+    command: ["demo", "http://monolith:8080", "http://copy-a:8080", "http://copy-b:8080", "http://bookings:8080", "http://bookings-outbox:8080", "http://billing:8080"]
+    depends_on:
+      - monolith
+      - copy-a
+      - copy-b
+      - bookings
+      - bookings-outbox
+      - billing
+    profiles: ["demo"]

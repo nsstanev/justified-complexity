@@ -16,6 +16,7 @@ Each sample shows a backend decision you can run: the simple version, where it b
 | [migration-lock](samples/migration-lock) | Six schema changes run under steady traffic on a two-million-row table: `ADD COLUMN`, `CREATE INDEX` and `ADD CONSTRAINT` the obvious way make requests time out; `lock_timeout` with a retry, `CONCURRENTLY` and `NOT VALID` don't | The deploy that locked the table |
 | [tenant-isolation](samples/tenant-isolation) | Two tenants in one table, kept apart by a `WHERE` in every query, by an EF Core global query filter and by PostgreSQL row-level security; a client counts the rows that leak through each | The query that returned another company's payslips |
 | [lost-update](samples/lost-update) | Two editors and twenty simultaneous edits of one invoice: last write wins loses changes; `ETag` and `If-Match` refuse the stale save with 412 | Two people edited the same invoice |
+| [service-split](samples/service-split) | Two modules run as a monolith, as two copies of the monolith and as two services, with a call and with an outbox: the split with a call is slower, refuses bookings while Billing is down, charges for bookings it rolled back and is slower at month end than the monolith | The split that made month end worse |
 
 ## Stack
 
