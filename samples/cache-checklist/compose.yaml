@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: catalog
+    ports:
+      - "55441:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d catalog"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # The API, built from ./Dockerfile. Same code as "dotnet run --project src".
+  api:
+    build: .
+    image: cache-checklist-sample
+    environment:
+      ConnectionStrings__Db: "Host=db;Port=5432;Database=catalog;Username=demo;Password=demo"
+      Urls: "http://+:8080"
+    ports:
+      - "5094:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # The demo client, same image. Only starts on request: docker compose run --rm demo
+  demo:
+    image: cache-checklist-sample # built by the api service
+    command: ["demo", "http://api:8080"]
+    depends_on:
+      - api
+    profiles: ["demo"]
