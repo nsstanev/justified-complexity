@@ -17,6 +17,8 @@ Each sample shows a backend decision you can run: the simple version, where it b
 | [tenant-isolation](samples/tenant-isolation) | Two tenants in one table, kept apart by a `WHERE` in every query, by an EF Core global query filter and by PostgreSQL row-level security; a client counts the rows that leak through each | The query that returned another company's payslips |
 | [lost-update](samples/lost-update) | Two editors and twenty simultaneous edits of one invoice: last write wins loses changes; `ETag` and `If-Match` refuse the stale save with 412 | Two people edited the same invoice |
 | [service-split](samples/service-split) | Two modules run as a monolith, as two copies of the monolith and as two services, with a call and with an outbox: the split with a call is slower, refuses bookings while Billing is down, charges for bookings it rolled back and is slower at month end than the monolith | The split that made month end worse |
+| [cache-checklist](samples/cache-checklist) | One price lookup with no cache, with the first cache everyone writes and with a checked one: the first cache serves an old price, shows one customer another customer's price and runs 50 queries when it is empty; an index makes the lookup fast without any cache | Before you add a cache |
+| [outbound-call](samples/outbound-call) | A shop calls a courier service with HttpClient's defaults, with a retry loop and with a checked call: the defaults wait as long as the courier takes, the loop sends 160 requests to a failing service and books every pickup twice, and work goes on for customers who have left | Before your service calls another one |
 
 ## Stack
 
