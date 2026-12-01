@@ -1,0 +1,31 @@
+# One image, two roles. No database: the courier keeps its pickups in memory.
+services:
+  # The service being called. The demo makes it slow, failing or late through an admin endpoint.
+  courier:
+    build: .
+    image: outbound-call-sample
+    environment:
+      Role: courier
+      Urls: "http://+:8080"
+    ports:
+      - "5096:8080"
+
+  # The caller. It reaches the courier in three ways: /bare, /retrying and /checked.
+  shop:
+    image: outbound-call-sample # built by the courier service
+    environment:
+      Role: shop
+      Courier__BaseUrl: "http://courier:8080"
+      Urls: "http://+:8080"
+    ports:
+      - "5095:8080"
+    depends_on:
+      - courier
+
+  # The demo client, same image. Only starts on request: docker compose run --rm demo
+  demo:
+    image: outbound-call-sample
+    command: ["demo", "http://shop:8080", "http://courier:8080"]
+    depends_on:
+      - shop
+    profiles: ["demo"]
